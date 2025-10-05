@@ -1,6 +1,6 @@
 [build]
   publish = "public"
-  command = "echo 'No build step required for static site'"
+  command = "pip install -r requirements.txt && pip install ."
 
 [build.environment]
   NODE_VERSION = "18"
@@ -32,28 +32,14 @@
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 
-[[headers]]
-  for = "/*.png"
-  [headers.values]
-    Cache-Control = "public, max-age=31536000, immutable"
-
-[[headers]]
-  for = "/*.jpg"
-  [headers.values]
-    Cache-Control = "public, max-age=31536000, immutable"
-
-# Redirect rules for SPA
+# Redirect rule for the API
 [[redirects]]
   from = "/api/*"
   to = "/.netlify/functions/:splat"
   status = 200
 
-# Handle 404s by serving the main page (for SPA routing)
+# Handle 404s by serving the main page
 [[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200
-  conditions = {Role = ["admin", "visitor"]}
-
-# Environment variables for functions (these would be set in Netlify dashboard)
-# CORS_ORIGIN = "https://your-site.netlify.app"
