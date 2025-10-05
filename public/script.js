@@ -87,25 +87,37 @@ class WebScraperUI {
     }
 
     showResults(response) {
+        const fileSizeFormatted = this.formatBytes(response.file_size);
+        
         this.resultsContent.innerHTML = `
             <div class="result-summary">
                 <h3>✅ Scraping Complete!</h3>
                 <p><strong>Pages scraped:</strong> ${response.pages_scraped}</p>
                 <p><strong>Format:</strong> ${response.format.toUpperCase()}</p>
                 <p><strong>Filename:</strong> ${response.filename}</p>
+                <p><strong>File size:</strong> ${fileSizeFormatted}</p>
             </div>
             <div class="result-preview">
-                <h4>Preview:</h4>
+                <h4>Preview (first few pages):</h4>
                 <pre><code>${this.formatPreview(response.preview, response.format)}</code></pre>
+                ${response.pages_scraped > 3 ? '<p class="preview-note"><em>💡 Download the full file to see all ' + response.pages_scraped + ' pages</em></p>' : ''}
             </div>
             <div class="result-actions">
                 <a href="${response.download_url}" class="download-link" download="${response.filename}">
-                    📥 Download ${response.format.toUpperCase()} File
+                    📥 Download Complete ${response.format.toUpperCase()} File (${response.pages_scraped} pages)
                 </a>
             </div>
         `;
         this.resultsSection.classList.remove("hidden");
         this.resultsSection.scrollIntoView({ behavior: "smooth" });
+    }
+
+    formatBytes(bytes) {
+        if (bytes === 0) return '0 Bytes';
+        const k = 1024;
+        const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
     }
 
     formatPreview(preview, format) {

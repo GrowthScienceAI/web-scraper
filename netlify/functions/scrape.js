@@ -97,13 +97,14 @@ function runScraper(url, format, maxPages, delay, filename) {
         const fileContent = await fs.readFile(filePath);
         const mimeType = getMimeType(format);
 
+        const fileContentText = fileContent.toString("utf-8");
         const response = {
           success: true,
           pages_scraped: extractPagesScraped(stdout),
           format: format,
           filename: outputFilename,
           download_url: `data:${mimeType};base64,${fileContent.toString("base64")}`,
-          preview: fileContent.toString("utf-8").substring(0, 1000) + "...",
+          preview: generatePreview(fileContentText, format),
           file_size: fileContent.length,
         };
 
@@ -140,6 +141,60 @@ function getMimeType(format) {
 }
 
 function extractPagesScraped(stdout) {
-  const match = stdout.match(/Pages scraped: (\d+)/);
-  return match ? parseInt(match[1], 10) : 0;
+  // Try multiple patterns to extract page count
+  const patterns = [
+    /Pages scraped: (\d+)/i,
+    /Scraping complete\. Found (\d+) pages/i,
+    /total pages: (\d+)/i,
+    /(\d+) pages/i
+  ];
+  
+  for (const pattern of patterns) {
+    const match = stdout.match(pattern);
+    if (match) {
+      return parseInt(match[1], 10);
+    }
+  }
+  return 0;
+}
+
+function generatePreview(content, format) {
+  if (format === 'json') {
+    try {
+      const parsed = JSON.parse(content);
+      // Show metadata and first few pages
+      const preview = {
+        metadata: parsed.metadata,
+        pages: parsed.pages ? parsed.pages.slice(0, 2) : [],
+        note: parsed.pages && parsed.pages.length > 2 ? `... and ${parsed.pages.length - 2} more pages` : null
+      };
+      return JSON.stringify(preview, null, 2);
+    } catch {
+      return content.substring(0, 1000) + (content.length > 1000 ? '...' : '');
+    }
+  } else if (format === 'markdown' || format === 'md') {
+    // For markdown, show header and first couple sections
+    const lines = content.split('\n');
+    const previewLines = [];
+    let sectionCount = 0;
+    
+    for (const line of lines) {
+      previewLines.push(line);
+      if (line.startsWith('## Page ')) {
+        sectionCount++;
+        if (sectionCount >= 3) { // Show first 2-3 pages
+          previewLines.push('\n*... additional pages available in full download ...*');
+          break;
+        }
+      }
+      if (previewLines.length > 50) { // Limit lines
+        previewLines.push('\n*... preview truncated ...*');
+        break;
+      }
+    }
+    return previewLines.join('\n');
+  } else {
+    // For other formats, show beginning
+    return content.substring(0, 1500) + (content.length > 1500 ? '\n\n... content continues in download ...' : '');
+  }
 }

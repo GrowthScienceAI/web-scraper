@@ -171,6 +171,31 @@ input:invalid {
     background: #219a52;
 }
 
+.preview-note {
+    margin-top: 1rem;
+    padding: 0.75rem;
+    background: #e8f4fd;
+    border-left: 4px solid #2196f3;
+    border-radius: 4px;
+    font-style: italic;
+    color: #1976d2;
+}
+
+.result-preview pre {
+    max-height: 400px;
+    overflow-y: auto;
+    background: #2d3748;
+    color: #e2e8f0;
+    padding: 1rem;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    line-height: 1.4;
+}
+
+.result-preview code {
+    font-family: 'SF Mono', Monaco, Inconsolata, 'Roboto Mono', Consolas, 'Courier New', monospace;
+}
+
 /* Feature grid */
 .features {
     margin-bottom: 3rem;

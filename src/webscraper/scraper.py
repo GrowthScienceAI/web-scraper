@@ -5,11 +5,12 @@ Core functionality for scraping websites and extracting text content.
 """
 
 import requests
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin, urlparse, urlunparse
 from bs4 import BeautifulSoup
 import logging
 import time
 from typing import Set, List, Dict, Optional
+from collections import deque
 import re
 
 
@@ -40,12 +41,51 @@ class WebScraper:
         self.session.headers.update({
             'User-Agent': 'Mozilla/5.0 (compatible; WebScraper/1.0)'
         })
+        
+        # Parse base domain for comparison
+        self.base_domain = urlparse(self.base_url).netloc.lower()
+        self.base_scheme = urlparse(self.base_url).scheme
+    
+    def normalize_url(self, url: str) -> Optional[str]:
+        """Normalize and validate a URL."""
+        try:
+            parsed = urlparse(url)
+            
+            # Skip non-HTTP(S) URLs
+            if parsed.scheme not in ['http', 'https']:
+                return None
+                
+            # Skip certain file types
+            path = parsed.path.lower()
+            skip_extensions = ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', 
+                             '.zip', '.tar', '.gz', '.jpg', '.jpeg', '.png', '.gif', 
+                             '.svg', '.css', '.js', '.xml', '.rss', '.json']
+            if any(path.endswith(ext) for ext in skip_extensions):
+                return None
+            
+            # Ensure same domain
+            domain = parsed.netloc.lower()
+            if domain != self.base_domain:
+                return None
+            
+            # Normalize the URL
+            normalized = urlunparse((
+                self.base_scheme,  # Use base scheme
+                self.base_domain,  # Use base domain
+                parsed.path or '/',  # Ensure path
+                parsed.params,
+                parsed.query,
+                ''  # Remove fragment
+            ))
+            
+            return normalized
+            
+        except Exception:
+            return None
     
     def is_valid_url(self, url: str) -> bool:
         """Check if URL belongs to the same domain as base_url."""
-        base_domain = urlparse(self.base_url).netloc
-        url_domain = urlparse(url).netloc
-        return url_domain == base_domain
+        return self.normalize_url(url) is not None
     
     def get_page_text(self, url: str) -> Optional[Dict[str, str]]:
         """
@@ -89,39 +129,34 @@ class WebScraper:
             self.logger.error(f"Error parsing {url}: {e}")
             return None
     
-    def find_links(self, url: str) -> List[str]:
+    def find_links(self, soup: BeautifulSoup, current_url: str) -> List[str]:
         """
-        Find all internal links on a page.
+        Find all internal links on a page from BeautifulSoup object.
         
         Args:
-            url: The URL to find links from
+            soup: BeautifulSoup object of the current page
+            current_url: The current URL being processed
             
         Returns:
             List of valid internal URLs
         """
-        try:
-            response = self.session.get(url, timeout=10)
-            response.raise_for_status()
-            
-            soup = BeautifulSoup(response.content, 'html.parser')
-            links = []
-            
-            for link in soup.find_all('a', href=True):
-                href = link['href']
-                # Convert relative URLs to absolute
-                absolute_url = urljoin(url, href)
+        links = set()
+        
+        # Find all anchor tags with href
+        for link in soup.find_all('a', href=True):
+            href = link['href'].strip()
+            if not href:
+                continue
                 
-                # Only include valid URLs from the same domain
-                if self.is_valid_url(absolute_url):
-                    # Remove fragment identifiers
-                    clean_url = absolute_url.split('#')[0]
-                    links.append(clean_url)
+            # Convert relative URLs to absolute
+            absolute_url = urljoin(current_url, href)
             
-            return list(set(links))  # Remove duplicates
-            
-        except requests.RequestException as e:
-            self.logger.error(f"Error fetching links from {url}: {e}")
-            return []
+            # Normalize and validate the URL
+            normalized_url = self.normalize_url(absolute_url)
+            if normalized_url:
+                links.add(normalized_url)
+        
+        return list(links)
     
     def scrape(self) -> List[Dict[str, str]]:
         """
@@ -130,32 +165,75 @@ class WebScraper:
         Returns:
             List of dictionaries containing scraped content
         """
-        self.logger.info(f"Starting scrape of {self.base_url}")
+        self.logger.info(f"Starting scrape of {self.base_url} (max {self.max_pages} pages)")
         
-        urls_to_visit = [self.base_url]
+        # Use deque for efficient queue operations
+        urls_to_visit = deque([self.normalize_url(self.base_url)])
+        all_found_urls = set()
         
         while urls_to_visit and len(self.scraped_content) < self.max_pages:
-            current_url = urls_to_visit.pop(0)
+            current_url = urls_to_visit.popleft()
             
-            if current_url in self.visited_urls:
+            if current_url in self.visited_urls or not current_url:
                 continue
             
-            self.logger.info(f"Scraping: {current_url}")
+            self.logger.info(f"Scraping ({len(self.scraped_content)+1}/{self.max_pages}): {current_url}")
             self.visited_urls.add(current_url)
             
-            # Extract text from current page
-            page_content = self.get_page_text(current_url)
-            if page_content:
+            try:
+                # Get page content
+                response = self.session.get(current_url, timeout=10)
+                response.raise_for_status()
+                
+                soup = BeautifulSoup(response.content, 'html.parser')
+                
+                # Remove script and style elements
+                for script in soup(["script", "style"]):
+                    script.decompose()
+                
+                # Extract title
+                title = soup.find('title')
+                title_text = title.get_text().strip() if title else "No Title"
+                
+                # Extract main text content
+                text = soup.get_text()
+                # Clean up text: remove extra whitespace
+                text = re.sub(r'\s+', ' ', text).strip()
+                
+                # Save the scraped content
+                page_content = {
+                    'url': current_url,
+                    'title': title_text,
+                    'text': text
+                }
                 self.scraped_content.append(page_content)
-            
-            # Find new links to visit
-            new_links = self.find_links(current_url)
-            for link in new_links:
-                if link not in self.visited_urls and link not in urls_to_visit:
-                    urls_to_visit.append(link)
+                
+                # Find new links from this page
+                new_links = self.find_links(soup, current_url)
+                self.logger.info(f"Found {len(new_links)} links on {current_url}")
+                
+                # Add new links to queue if not already processed or queued
+                for link in new_links:
+                    all_found_urls.add(link)
+                    if link not in self.visited_urls and link not in urls_to_visit:
+                        urls_to_visit.append(link)
+                
+                self.logger.info(f"Queue size: {len(urls_to_visit)}, Total URLs found: {len(all_found_urls)}, Scraped: {len(self.scraped_content)}")
+                
+            except requests.RequestException as e:
+                self.logger.error(f"Error fetching {current_url}: {e}")
+            except Exception as e:
+                self.logger.error(f"Error processing {current_url}: {e}")
             
             # Respect delay between requests
-            time.sleep(self.delay)
+            if self.delay > 0:
+                time.sleep(self.delay)
         
-        self.logger.info(f"Scraping complete. Found {len(self.scraped_content)} pages.")
+        final_message = f"Scraping complete. Scraped {len(self.scraped_content)} pages from {len(all_found_urls)} discovered URLs."
+        if len(self.scraped_content) >= self.max_pages:
+            final_message += f" Stopped at max_pages limit ({self.max_pages})."
+        elif not urls_to_visit:
+            final_message += " No more URLs to visit."
+            
+        self.logger.info(final_message)
         return self.scraped_content
