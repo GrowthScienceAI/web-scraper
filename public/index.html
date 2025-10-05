@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Scraper - Extract Text from Any Website</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌐</text></svg>">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <h1>🌐 Web Scraper</h1>
+            <p>Extract text from any website in JSON, Markdown, or PDF format</p>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="scraper-form">
+            <form id="scraperForm">
+                <div class="form-group">
+                    <label for="url">Website URL</label>
+                    <input 
+                        type="url" 
+                        id="url" 
+                        name="url" 
+                        placeholder="https://example.com" 
+                        required
+                        pattern="https?://.+"
+                        title="Please enter a valid URL starting with http:// or https://"
+                    >
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="format">Output Format</label>
+                        <select id="format" name="format">
+                            <option value="json">JSON</option>
+                            <option value="markdown">Markdown</option>
+                            <option value="pdf">PDF</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="maxPages">Max Pages</label>
+                        <input 
+                            type="number" 
+                            id="maxPages" 
+                            name="maxPages" 
+                            min="1" 
+                            max="1000" 
+                            value="100"
+                        >
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="delay">Delay (seconds)</label>
+                        <input 
+                            type="number" 
+                            id="delay" 
+                            name="delay" 
+                            min="0.5" 
+                            max="10" 
+                            step="0.5" 
+                            value="1.0"
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="filename">Custom Filename (optional)</label>
+                        <input 
+                            type="text" 
+                            id="filename" 
+                            name="filename" 
+                            placeholder="my-scrape"
+                        >
+                    </div>
+                </div>
+
+                <button type="submit" id="scrapeButton">
+                    <span class="button-text">Start Scraping</span>
+                    <div class="spinner hidden"></div>
+                </button>
+            </form>
+        </section>
+
+        <section id="results" class="results hidden">
+            <h2>Scraping Results</h2>
+            <div id="resultsContent"></div>
+        </section>
+
+        <section id="error" class="error hidden">
+            <h2>Error</h2>
+            <div id="errorContent"></div>
+        </section>
+
+        <section class="features">
+            <h2>Features</h2>
+            <div class="feature-grid">
+                <div class="feature-card">
+                    <div class="feature-icon">🌐</div>
+                    <h3>Full Website Crawling</h3>
+                    <p>Automatically discovers and scrapes all pages within a domain</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">📄</div>
+                    <h3>Multiple Output Formats</h3>
+                    <p>Export your scraped content as JSON, Markdown, or PDF</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🛡️</div>
+                    <h3>Safe & Respectful</h3>
+                    <p>Only scrapes pages from the same domain with configurable delays</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">⚡</div>
+                    <h3>Fast Processing</h3>
+                    <p>Efficient text extraction with smart content filtering</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="api-info">
+            <h2>Python API</h2>
+            <p>You can also use this tool programmatically:</p>
+            <pre><code>pip install web-scraper
+
+from webscraper import WebScraper
+
+scraper = WebScraper("https://example.com")
+data = scraper.scrape()
+print(f"Scraped {len(data)} pages")</code></pre>
+            <a href="https://github.com/your-username/web-scraper" class="github-link">
+                View on GitHub →
+            </a>
+        </section>
+    </main>
+
+    <footer>
+        <div class="container">
+            <p>&copy; 2024 Web Scraper. Use responsibly and respect website terms of service.</p>
+        </div>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>
