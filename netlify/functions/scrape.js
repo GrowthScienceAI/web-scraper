@@ -30,7 +30,12 @@ exports.handler = async (event) => {
   }
 
   try {
-    const { url, format = "json", maxPages = 100, delay = 1.0, filename } = JSON.parse(event.body || "{}");
+    const requestBody = JSON.parse(event.body || "{}");
+    console.log("Received request body:", requestBody);
+    
+    const { url, format = "json", maxPages = 100, delay = 1.0, filename } = requestBody;
+    
+    console.log("Parsed parameters:", { url, format, maxPages, delay, filename });
 
     if (!url) {
       return {
@@ -74,6 +79,8 @@ function runScraper(url, format, maxPages, delay, filename) {
       "--output-dir", outputDir,
       "--filename", generatedFilename,
     ];
+    
+    console.log("Executing webscraper with args:", args);
 
     const scraperProcess = spawn("webscraper", args);
 
@@ -84,6 +91,10 @@ function runScraper(url, format, maxPages, delay, filename) {
     scraperProcess.stderr.on("data", (data) => (stderr += data.toString()));
 
     scraperProcess.on("close", async (code) => {
+      console.log("Scraper process finished with code:", code);
+      console.log("Scraper stdout:", stdout);
+      console.log("Scraper stderr:", stderr);
+      
       if (code !== 0) {
         console.error(`Scraper process exited with code ${code}:`, stderr);
         return reject(new Error(`Scraping failed: ${stderr || "Unknown error"}`.trim()));
@@ -98,15 +109,20 @@ function runScraper(url, format, maxPages, delay, filename) {
         const mimeType = getMimeType(format);
 
         const fileContentText = fileContent.toString("utf-8");
+        const pagesScraped = extractPagesScraped(stdout);
+        console.log(`Extracted pages count: ${pagesScraped} from stdout patterns`);
+        
         const response = {
           success: true,
-          pages_scraped: extractPagesScraped(stdout),
+          pages_scraped: pagesScraped,
           format: format,
           filename: outputFilename,
           download_url: `data:${mimeType};base64,${fileContent.toString("base64")}`,
           preview: generatePreview(fileContentText, format),
           file_size: fileContent.length,
         };
+        
+        console.log("Final response:", { ...response, download_url: "[DATA_URL]", preview: "[PREVIEW]" });
 
         await fs.rm(outputDir, { recursive: true, force: true });
         resolve(response);
