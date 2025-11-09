@@ -75,7 +75,13 @@ class WebScraperUI {
         const response = await fetch("/.netlify/functions/scrape", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(data),
+            body: JSON.stringify({
+                url: data.url,
+                format: data.format,
+                maxPages: parseInt(data.maxPages) || 100,
+                delay: parseFloat(data.delay) || 1.0,
+                filename: data.filename || null
+            }),
         });
 
         if (!response.ok) {
@@ -132,7 +138,19 @@ class WebScraperUI {
     }
 
     showError(message) {
-        this.errorContent.innerHTML = `<p><strong>❌ Error:</strong> ${message}</p>`;
+        this.errorContent.innerHTML = `
+            <p><strong>❌ Error:</strong> ${message}</p>
+            <p>Please check the URL and try again. Make sure the website allows scraping and is accessible.</p>
+            <details class="error-details">
+                <summary>Troubleshooting Tips</summary>
+                <ul>
+                    <li>Ensure the URL is correct and accessible</li>
+                    <li>Some websites block automated requests</li>
+                    <li>Try a different URL or increase the delay between requests</li>
+                    <li>Check if the website has a robots.txt file that restricts scraping</li>
+                </ul>
+            </details>
+        `;
         this.errorSection.classList.remove("hidden");
         this.errorSection.scrollIntoView({ behavior: "smooth" });
     }

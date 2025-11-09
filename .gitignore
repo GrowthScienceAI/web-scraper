@@ -148,6 +148,7 @@ results/
 # Scraped data
 *.json
 *.md
+!README.md
 *.pdf
 
 # OS specific
