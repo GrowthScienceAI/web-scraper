@@ -37,9 +37,10 @@ class WebScraper:
         self.logger = logging.getLogger(__name__)
         
         # Set up session with headers
+        # Using realistic browser User-Agent to avoid being blocked
         self.session = requests.Session()
         self.session.headers.update({
-            'User-Agent': 'Mozilla/5.0 (compatible; WebScraper/1.0)'
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
         })
         
         # Parse base domain for comparison
