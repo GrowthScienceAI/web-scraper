@@ -71,7 +71,10 @@ function runScraper(url, format, maxPages, delay, filename) {
     const outputDir = `/tmp/scraper_${sessionId}`;
     const generatedFilename = filename || generateFilename(url);
 
-    const args = [
+    // Use Python module execution instead of binary command
+    // This ensures the module runs even if the webscraper binary isn't in PATH
+    const pythonArgs = [
+      "-m", "webscraper.cli",
       url,
       "--format", format,
       "--max-pages", maxPages.toString(),
@@ -79,10 +82,10 @@ function runScraper(url, format, maxPages, delay, filename) {
       "--output-dir", outputDir,
       "--filename", generatedFilename,
     ];
-    
-    console.log("Executing webscraper with args:", args);
 
-    const scraperProcess = spawn("webscraper", args);
+    console.log("Executing Python webscraper with args:", pythonArgs);
+
+    const scraperProcess = spawn("python3", pythonArgs);
 
     let stdout = "";
     let stderr = "";

@@ -171,7 +171,7 @@ def main():
         print(f"Output saved to: {output_file}")
         
     except KeyboardInterrupt:
-        print("\\nScraping interrupted by user.")
+        print("\nScraping interrupted by user.")
         sys.exit(1)
     except Exception as e:
         print(f"Error: {e}")

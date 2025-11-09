@@ -5,7 +5,7 @@ A simple scraping tool that extracts all text from all pages of a user-provided 
 and provides the user with JSON, MD, or PDF output.
 """
 
-__version__ = "0.1.0"
+__version__ = "1.0.0"
 __author__ = "Web Scraper Team"
 
 from .scraper import WebScraper
