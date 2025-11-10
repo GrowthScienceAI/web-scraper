@@ -25,12 +25,11 @@ const handler = async (event) => {
         const { url, format = 'json', max_pages = 100, delay = 1.0, concurrency = 10 } = JSON.parse(event.body);
 
         if (!url) {
-            return { statusCode: 400, body: 'URL is required' };
+            return { statusCode: 400, body: JSON.stringify({ success: false, error: 'URL is required' }) };
         }
 
         const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), 'scraper-'));
         const filename = `scrape_${Date.now()}`;
-        const outputPath = path.join(outputDir, `${filename}.${format}`);
 
         const pythonScriptPath = path.resolve(__dirname, '..', '..');
         const args = [
@@ -41,28 +40,34 @@ const handler = async (event) => {
             '--delay', delay.toString(),
             '--concurrency', concurrency.toString(),
             '--output-dir', outputDir,
-            '--filename', filename
+            '--filename', filename,
+            '--silent'
         ];
 
         const pythonProcess = spawn('python3', args, { cwd: pythonScriptPath });
 
-        let error = '';
+        let stdout = '';
+        let stderr = '';
+        pythonProcess.stdout.on('data', (data) => {
+            stdout += data.toString();
+        });
         pythonProcess.stderr.on('data', (data) => {
-            error += data.toString();
+            stderr += data.toString();
         });
 
-        await new Promise((resolve, reject) => {
-            pythonProcess.on('close', (code) => {
-                if (code !== 0) {
-                    reject(new Error(`Python script exited with code ${code}: ${error}`));
-                } else {
-                    resolve();
-                }
-            });
+        const exitCode = await new Promise((resolve) => {
+            pythonProcess.on('close', resolve);
         });
 
-        const fileContent = fs.readFileSync(outputPath);
-        const fileExtension = path.extname(outputPath).slice(1);
+        if (exitCode !== 0) {
+            console.error('Python script error:', stderr);
+            const errorResult = JSON.parse(stdout);
+            return { statusCode: 500, body: JSON.stringify({ success: false, error: errorResult.error || 'Scraping script failed.' }) };
+        }
+
+        const result = JSON.parse(stdout);
+        const fileContent = fs.readFileSync(result.output_path);
+        const fileExtension = path.extname(result.output_path).slice(1);
         const mimeType = {
             json: 'application/json',
             md: 'text/markdown',
@@ -71,7 +76,6 @@ const handler = async (event) => {
 
         const dataUrl = `data:${mimeType};base64,${fileContent.toString('base64')}`;
         
-        // Generate a small preview of the content
         let preview = fileContent.toString('utf-8');
         if (preview.length > 500) {
             preview = preview.substring(0, 500) + '...';
@@ -81,15 +85,18 @@ const handler = async (event) => {
             statusCode: 200,
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                message: 'Scraping complete',
-                downloadUrl: dataUrl,
-                preview: preview,
-                filename: `${filename}.${format}`
+                success: true,
+                pages_scraped: result.pages_scraped,
+                format: result.format,
+                filename: result.filename,
+                file_size: fileContent.length,
+                download_url: dataUrl,
+                preview: preview
             }),
         };
     } catch (e) {
         console.error('Error:', e);
-        return { statusCode: 500, body: e.toString() };
+        return { statusCode: 500, body: JSON.stringify({ success: false, error: e.toString() }) };
     }
 };
 
